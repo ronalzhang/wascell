@@ -17,6 +17,14 @@ test.before(async () => {
     runtimeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wascell-admin-integration-'));
     const businessDir = path.join(runtimeDir, 'business');
     await fs.mkdir(businessDir);
+    const mediaDir = path.join(runtimeDir, 'program-media');
+    await fs.mkdir(mediaDir);
+    const clipFixture = Buffer.alloc(96);
+    clipFixture.write('ftyp', 4);
+    await fs.writeFile(path.join(mediaDir, 'vpt-repair-original.mp4'), clipFixture);
+    await fs.writeFile(path.join(mediaDir, 'vpt-zh-cn.vtt'),
+        'WEBVTT\n\n00:00.000 --> 00:01.000\n第一步\n\n00:01.000 --> 00:02.000\n第二步\n\n' +
+        '00:02.000 --> 00:03.000\n第三步\n\n00:03.000 --> 00:04.000\n第四步\n');
     await fs.writeFile(path.join(businessDir, 'business-config.json'), JSON.stringify({
         programPricing: { revision: 0, show: false, currency: 'JPY', quotes: { 'basic-checkup': archivedQuote } },
     }));
@@ -68,6 +76,22 @@ test.after(async () => {
         await stopped;
     }
     if (runtimeDir) await fs.rm(runtimeDir, { recursive: true, force: true });
+});
+
+test('the public VPT clip supports seeking and serves its Chinese captions', async () => {
+    const { publishedProgramMedia } = await import('../portfolio-program-media.mjs');
+    const media = publishedProgramMedia['vital-pulp-preservation'].video;
+    assert.equal(media.chapters.length, 4);
+    const clip = await fetch(baseUrl + media.src, { headers: { range: 'bytes=0-63' } });
+    assert.equal(clip.status, 206);
+    assert.match(clip.headers.get('content-type'), /^video\/mp4\b/);
+    assert.match(clip.headers.get('content-range'), /^bytes 0-63\/\d+$/);
+    assert.equal(Buffer.from(await clip.arrayBuffer()).toString('ascii', 4, 8), 'ftyp');
+    const captions = await fetch(baseUrl + media.captionsSrc);
+    assert.equal(captions.status, 200);
+    assert.match(captions.headers.get('content-type'), /^text\/vtt\b/);
+    assert.equal((await captions.text()).match(/-->/g).length, 4);
+    assert.equal((await fetch(baseUrl + '/_review-media/manifest.json')).status, 404);
 });
 
 test('program price controls authorize the owner and expose only the selected published quote', async () => {

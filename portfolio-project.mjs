@@ -111,20 +111,20 @@ function processTimeline(steps, imagesByStep, supplemental) {
     return '<ol class="detail-timeline">' + items + '</ol>';
 }
 
-function sourceMovie({ file, poster, captions, chapters }) {
+function sourceMovie({ file, src, poster, posterSrc, captions, captionsSrc, chapters }) {
     const buttons = chapters.map(({ label, at }, index) =>
         '<li><button type="button" data-source-time="' + Number(at) + '" aria-pressed="' + (index === 0) + '">' +
         '<span aria-hidden="true">' + String(index + 1).padStart(2, '0') + '</span>' +
         escapeHtml(label) + '</button></li>').join('');
     return '<figure class="source-movie" data-source-movie data-reveal><video controls playsinline preload="metadata" src="' +
-        reviewMediaUrl(file) + '" poster="' + reviewMediaUrl(poster) + '">' +
-        '<track kind="captions" srclang="zh-CN" label="简体中文（全屏字幕）" src="' + reviewMediaUrl(captions) + '">' +
+        escapeHtml(src || reviewMediaUrl(file)) + '" poster="' + escapeHtml(posterSrc || reviewMediaUrl(poster)) + '">' +
+        '<track kind="captions" srclang="zh-CN" label="简体中文（全屏字幕）" src="' + escapeHtml(captionsSrc || reviewMediaUrl(captions)) + '">' +
         '浏览器暂时无法播放视频。</video>' +
         '<div class="source-caption" role="status" aria-atomic="true"><span data-source-count>第 1 / ' + chapters.length +
         ' 步</span><div><strong data-source-caption-title>' + escapeHtml(chapters[0].label) +
         '</strong><p data-source-caption-copy>' + escapeHtml(chapters[0].description) + '</p></div></div>' +
         '<ol class="movie-steps" aria-label="跳到视频步骤">' + buttons +
-        '</ol><figcaption>原版病例短片 · 约 12 秒 · 3 倍速 · 无声。画面含口腔术中操作，仅本机预览。</figcaption></figure>';
+        '</ol><figcaption>原版病例短片 · 约 12 秒 · 3 倍速 · 无声。含口腔术中画面。</figcaption></figure>';
 }
 
 function enableSourceMovie(movie, chapters) {

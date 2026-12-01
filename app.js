@@ -37,6 +37,7 @@ const ADVISOR_UPLOAD_DIR = process.env.ADVISOR_UPLOAD_DIR || path.join(PRIVATE_R
 const ADVISOR_TEMP_DIR = process.env.ADVISOR_TEMP_DIR || path.join(os.tmpdir(), 'wascell-advisor-uploads');
 const STAFF_DATA_DIR = process.env.STAFF_DATA_DIR || path.join(PRIVATE_ROOT, 'staff-data');
 const BUSINESS_DATA_DIR = process.env.BUSINESS_DATA_DIR || path.join(PRIVATE_ROOT, 'business-data');
+const PROGRAM_MEDIA_DIR = process.env.PROGRAM_MEDIA_DIR || path.join(path.dirname(BUSINESS_DATA_DIR), 'program-media');
 const KNOWLEDGE_DATA_DIR = process.env.KNOWLEDGE_DATA_DIR || path.join(PRIVATE_ROOT, 'knowledge-data');
 const SERVICE_CASE_DATA_DIR = process.env.SERVICE_CASE_DATA_DIR || path.join(PRIVATE_ROOT, 'service-case-data');
 const PARTNER_PROGRAM_DATA_DIR = process.env.PARTNER_PROGRAM_DATA_DIR || path.join(BUSINESS_DATA_DIR, 'partner-program');
@@ -466,12 +467,14 @@ app.use((req, res, next) => {
     const relative = pathname.replace(/^\/+/, '');
     const extension = path.extname(relative).toLowerCase();
     const isPublicAsset = /^(?:imgs|fonts)\/[a-z0-9_./-]+$/i.test(relative) && /\.(?:avif|webp|png|jpe?g|gif|svg|ico|woff2?|ttf|otf)$/i.test(relative) && !relative.split('/').some(part => part.startsWith('.'));
+    const isPublicProgramClip = /^imgs\/arksoma\/source\/(?:vpt-repair-original\.mp4|vpt-zh-cn\.vtt)$/.test(relative);
     const isPublicPage = !relative.includes('/') && (extension === '.html' || extension === '.css' || relative === 'favicon.png' || publicScripts.has(relative));
     // API and extensionless application routes continue to their explicit handlers.
-    if (isPublicAsset || isPublicPage || pathname.startsWith('/api/')) return next();
+    if (isPublicAsset || isPublicProgramClip || isPublicPage || pathname.startsWith('/api/')) return next();
     if (/^\/(?:|all|admin|admin-pro|flagship-journey|\d{8}|portfolio(?:\/(?:projects(?:\/[a-z0-9-]+)?|assessment|arrangements))?\/?)$/.test(pathname)) return next();
     return res.sendStatus(404);
 });
+app.use('/imgs/arksoma/source', express.static(PROGRAM_MEDIA_DIR, { index: false, redirect: false }));
 app.use(express.static(__dirname, {
     extensions: ['html'],
     index: false,
