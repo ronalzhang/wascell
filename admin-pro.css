@@ -1,13 +1,14 @@
 :root {
     color-scheme: dark;
-    --bg: #080f1d;
-    --sidebar: #0a1426;
-    --panel: #0d192d;
-    --panel-2: #132440;
-    --input: #091426;
+    --bg: #081729;
+    --sidebar: #0b182b;
+    --panel: #0e2035;
+    --panel-2: #133150;
+    --input: #09192b;
     --line: rgba(166, 190, 221, .24);
-    --gold: #e1c28b;
-    --ivory: #f3eee5;
+    --gold: #e6c89d;
+    --gold-fill: linear-gradient(180deg,#dbbb90,#c9a371);
+    --ivory: #f1eee7;
     --muted: #a6b4ca;
     --red: #f0a7a6;
 }
@@ -158,6 +159,7 @@ td small { display:block; margin-top:5px; color:var(--muted); font:9px "SFMono-R
 .price-heading h2, .price-heading h3 { margin:0; color:var(--ivory); font-size:19px; font-weight:550; }
 .price-heading h3 { font-size:17px; overflow-wrap:anywhere; }
 .price-heading p { margin:7px 0 0; color:var(--muted); font-size:13px; line-height:1.65; }
+.price-heading .price-current strong { color:var(--ivory); font-weight:600; }
 .price-check { display:flex; align-items:center; min-height:44px; gap:8px; color:var(--ivory); font-size:14px; cursor:pointer; }
 .price-check input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--gold); }
 .price-check input:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
@@ -178,7 +180,11 @@ td small { display:block; margin-top:5px; color:var(--muted); font:9px "SFMono-R
 .price-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:18px; }
 .price-buttons { display:flex; flex-wrap:wrap; gap:8px; }
 .price-buttons button { min-height:44px; padding:0 14px; border-radius:5px; font-size:13px; }
-.price-save { border:1px solid var(--gold); background:var(--gold); color:#241d11; font-weight:650; cursor:pointer; }
+.price-save { border:1px solid var(--gold); background:var(--gold-fill); color:#241d11; font-weight:650; cursor:pointer; }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+    .price-save { transition:transform .22s ease, box-shadow .22s ease; }
+    .price-save:not(:disabled):hover { transform:translateY(-2px); box-shadow:0 5px 16px #d5af7645; }
+}
 .price-save:disabled, .price-controls:disabled .line-button { opacity:.52; cursor:default; }
 .price-feedback { max-width:1120px; margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
 .price-feedback:not(:empty) { margin-top:12px; padding:11px 13px; border:1px solid var(--line); border-radius:5px; background:var(--panel); }

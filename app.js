@@ -20,7 +20,7 @@ const { registerPartnerRoutes, salesCustomerView, salesServiceCaseView } = requi
 const { createTrafficStore } = require('./lib/traffic-store');
 const { createAccessLogWriter } = require('./lib/access-log-writer');
 const { classifyTrafficSignals } = require('./lib/traffic-intelligence');
-const { PROGRAMS, SUPPORT, projectPublicCatalog, readPeriodOptions } = require('./lib/program-catalog');
+const { PROGRAMS, RETIRED_PROGRAM_ID, activeProgramPricing, projectPublicCatalog, readPeriodOptions } = require('./lib/program-catalog');
 const { createRateLimiter, createClientAddress } = require('./lib/request-guard');
 const { loadPublishedPeriods, validatedApplication, verifyAdvisorAttachment } = require('./lib/public-application-policy');
 
@@ -444,9 +444,20 @@ async function getStatsAsync() { return trafficStore.get(); }
 function getStats() { return trafficStore.get(); }
 
 // 静态文件服务
+const reviewMediaDir = process.env.ARKSOMA_REVIEW_MEDIA_DIR;
+if (process.env.NODE_ENV === 'development' && reviewMediaDir && path.isAbsolute(reviewMediaDir)) {
+    app.use('/_review-media', (req, res, next) => {
+        const isLoopback = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(req.get('host') || '');
+        const isReviewFile = /^\/(?:manifest\.json|[a-z0-9-]+\.(?:jpe?g|png|webp|avif|gif|mp4|vtt))$/.test(req.path);
+        if (!isLoopback || !isReviewFile) return res.sendStatus(404);
+        res.set('Cache-Control', 'private, no-store');
+        next();
+    }, express.static(reviewMediaDir, { index: false, redirect: false, cacheControl: false }));
+}
 const publicScripts = new Set([
     'period-switcher.js', 'chart.umd.js', 'admin.mjs', 'admin-pro.mjs', 'arksoma-ui.mjs', 'session-state.mjs',
-    'partner-owner.mjs', 'partner-sales.mjs', 'consultation-form.mjs', 'portfolio.mjs', 'admin-program-prices.mjs',
+    'partner-owner.mjs', 'partner-sales.mjs', 'consultation-form.mjs', 'portfolio.mjs', 'portfolio-project.mjs', 'portfolio-detail-copy.mjs',
+    'portfolio-catalog-view.mjs', 'portfolio-program-media.mjs', 'admin-program-prices.mjs',
 ]);
 app.use((req, res, next) => {
     let pathname;
@@ -458,7 +469,7 @@ app.use((req, res, next) => {
     const isPublicPage = !relative.includes('/') && (extension === '.html' || extension === '.css' || relative === 'favicon.png' || publicScripts.has(relative));
     // API and extensionless application routes continue to their explicit handlers.
     if (isPublicAsset || isPublicPage || pathname.startsWith('/api/')) return next();
-    if (/^\/(?:|all|admin|admin-pro|flagship-journey|\d{8}|portfolio(?:\/(?:projects|assessment|arrangements))?\/?)$/.test(pathname)) return next();
+    if (/^\/(?:|all|admin|admin-pro|flagship-journey|\d{8}|portfolio(?:\/(?:projects(?:\/[a-z0-9-]+)?|assessment|arrangements))?\/?)$/.test(pathname)) return next();
     return res.sendStatus(404);
 });
 app.use(express.static(__dirname, {
@@ -548,11 +559,15 @@ async function readCurrentPortfolioPeriods() {
     return readPeriodOptions(source, getToday());
 }
 
+async function readPortfolioCatalog() {
+    const config = await businessConfigStore.getPrivate();
+    return projectPublicCatalog(config.programPricing);
+}
+
 app.get('/api/public/programs', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-        const config = await businessConfigStore.getPrivate();
-        return res.json(projectPublicCatalog(config.programPricing));
+        return res.json(await readPortfolioCatalog());
     } catch (error) {
         console.error('读取项目目录失败:', error);
         return res.status(500).json({ message: '项目目录暂不可用，请稍后重试' });
@@ -574,8 +589,8 @@ app.get('/api/owner/program-prices', adminAuth.requireOwner, async (req, res) =>
     try {
         const config = await businessConfigStore.getPrivate();
         const { groups, regions } = projectPublicCatalog(config.programPricing);
-        const programs = [...PROGRAMS, ...SUPPORT].map(({ id, title, group, region, billing }) => ({ id, title, group, region, billing }));
-        return res.json({ programs, regions, groups, pricing: config.programPricing });
+        const programs = PROGRAMS.map(({ id, title, group, region, billing }) => ({ id, title, group, region, billing }));
+        return res.json({ programs, regions, groups, pricing: activeProgramPricing(config.programPricing) });
     } catch (error) {
         console.error('读取项目价格失败:', error);
         return res.status(500).json({ message: '项目价格暂不可用' });
@@ -594,7 +609,7 @@ app.patch('/api/owner/program-prices', adminAuth.requireOwner, async (req, res) 
             actorId: req.auth.userId,
             programPriceRevision: pricing.revision,
         });
-        return res.json({ pricing: config.programPricing });
+        return res.json({ pricing: activeProgramPricing(config.programPricing) });
     } catch (error) {
         if (error.code === 'PROGRAM_PRICE_CONFLICT') return res.status(409).json({ message: error.message });
         if (/无效|原因/.test(error.message)) return res.status(400).json({ message: error.message });
@@ -1350,8 +1365,60 @@ app.get('/admin', (req, res) => {
     res.sendFile(path.join(__dirname, 'admin.html'));
 });
 
-app.get(['/', '/portfolio', '/portfolio/projects', '/portfolio/assessment', '/portfolio/arrangements'], (req, res) => {
-    res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'portfolio.html'));
+const portfolioTemplatePath = path.join(__dirname, 'portfolio.html');
+const catalogView = import('./portfolio-catalog-view.mjs');
+
+function selectPortfolioView(template, view) {
+    return template
+        .replace('data-view="home"', 'data-view="' + view + '"')
+        .replace('data-page="home"', 'data-page="home" hidden')
+        .replace('data-page="' + view + '" hidden', 'data-page="' + view + '"');
+}
+
+app.get(['/portfolio/projects', '/portfolio/projects/:programId'], async (req, res, next) => {
+    const { programId } = req.params;
+    if (programId === RETIRED_PROGRAM_ID) return res.redirect('/portfolio/projects');
+    if (programId && !PROGRAMS.some(program => program.id === programId)) return res.sendStatus(404);
+    res.set('Cache-Control', 'no-cache');
+    const view = programId ? 'program' : 'projects';
+    const templateRequest = fs.promises.readFile(portfolioTemplatePath, 'utf8');
+    try {
+        const [template, catalog] = await Promise.all([
+            templateRequest,
+            readPortfolioCatalog(),
+        ]);
+        const seed = JSON.stringify(catalog).replace(/</g, '\\u003c');
+        let html = selectPortfolioView(template, view).replace('<!-- portfolio-catalog-seed -->',
+            () => '<script type="application/json" id="portfolioCatalogSeed">' + seed + '</script>');
+        if (!programId) {
+            const { catalogSelection, catalogFilters, catalogRows } = await catalogView;
+            const { group, selected } = catalogSelection(catalog, new URL(req.originalUrl, 'http://localhost').searchParams);
+            html = html
+                .replace('id="catalogContent" aria-busy="true"', 'id="catalogContent" aria-busy="false"')
+                .replace('id="catalogList"', 'id="catalogList" data-initial-group="' + group + '"')
+                .replace('<!-- portfolio-catalog-filters -->', () => catalogFilters(catalog.groups, group))
+                .replace('<!-- portfolio-catalog-list --><p>正在读取项目目录…</p>',
+                    () => catalogRows(catalog.programs, group, selected?.id));
+        }
+        return res.type('html').send(html);
+    } catch (error) {
+        console.error('准备项目目录失败:', error);
+        return templateRequest.then(template => res.type('html').send(selectPortfolioView(template, view)), next);
+    }
+});
+
+app.get(['/', '/portfolio'], (req, res) => {
+    res.set('Cache-Control', 'no-cache').sendFile(portfolioTemplatePath);
+});
+
+app.get(['/portfolio/assessment', '/portfolio/arrangements'], async (req, res, next) => {
+    try {
+        const view = req.path.replace(/\/$/, '').split('/').pop();
+        const template = await fs.promises.readFile(portfolioTemplatePath, 'utf8');
+        return res.set('Cache-Control', 'no-cache').type('html').send(selectPortfolioView(template, view));
+    } catch (error) {
+        return next(error);
+    }
 });
 
 // 月度脚本仍生成 index.html，作为当前旗舰期次及既有预约入口。

@@ -83,11 +83,25 @@ function renderQuoteTerms(currency, quote, esc) {
     </fieldset>`;
 }
 
-function renderQuoteEditor(program, quote, region, esc) {
+function publishedQuote(pricing, id) {
+    const quote = pricing.quotes[id];
+    return pricing.show && quote?.show ? quote.amounts[pricing.currency] : undefined;
+}
+
+function renderQuoteEditor(program, pricing, region, esc) {
+    const quote = pricing.quotes[program.id];
+    const shown = publishedQuote(pricing, program.id);
+    const currencyLabel = currencies.find(unit => unit.code === pricing.currency)?.label || pricing.currency;
+    const formatAmount = value => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    const shownAmount = shown ? formatAmount(shown.min) +
+        (shown.max !== undefined && shown.max !== shown.min ? '–' + formatAmount(shown.max) : '') + ' ' + currencyLabel : '费用待确认';
     const metadata = [region, program.billing && `计价单位 ${program.billing}`].filter(Boolean).join(' · ');
     return `<section class="price-program" data-program-price-editor="${esc(program.id)}" hidden>
         <header class="price-project-heading">
-            <div class="price-heading"><h3>${esc(program.title)}</h3>${metadata ? `<p>${esc(metadata)}</p>` : ''}</div>
+            <div class="price-heading">
+                <h3>${esc(program.title)}</h3>${metadata ? `<p>${esc(metadata)}</p>` : ''}
+                <p class="price-current">当前官网展示 <strong>${esc(shownAmount)}</strong></p>
+            </div>
             <label class="price-check"><input data-price-show type="checkbox"${quote?.show ? ' checked' : ''}> <span>启用此项目报价</span></label>
         </header>
         ${currencies.map(unit => renderQuoteTerms(unit, quote?.amounts?.[unit.code], esc)).join('')}
@@ -103,6 +117,7 @@ export function createProgramPricesView(root, { api, esc, onSaved }) {
     const master = select('#programPriceMaster');
     const currency = select('#programPriceCurrency');
     const reason = select('#programPriceReason');
+    const coverage = select('#programPriceCoverage');
     const save = select('#programPriceSave');
     const discard = select('#programPriceDiscard');
     const status = select('#programPriceStatus');
@@ -137,8 +152,10 @@ export function createProgramPricesView(root, { api, esc, onSaved }) {
         reason.removeAttribute('aria-invalid');
         picker.innerHTML = renderProgramOptions(programs, groups, esc);
         editors.innerHTML = programs.map(program => renderQuoteEditor(
-            program, pricing.quotes[program.id], regionLabels.get(program.region), esc
+            program, pricing, regionLabels.get(program.region), esc
         )).join('');
+        const shownCount = programs.filter(program => publishedQuote(pricing, program.id)).length;
+        coverage.textContent = `可配置 ${programs.length} 个项目，当前官网展示 ${shownCount} 个报价。`;
         if (programs.some(program => program.id === selectedId)) picker.value = selectedId;
         selectProject();
         dirty = false;

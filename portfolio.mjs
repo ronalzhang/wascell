@@ -1,23 +1,26 @@
+import { catalogFilters, catalogRows, catalogSelection, escapeHtml, programHref, projectHref, quoteAmount } from './portfolio-catalog-view.mjs';
+
 const $ = (selector, root = document) => root.querySelector(selector);
-const viewTitles = { projects: '再生项目', assessment: '评估与预约', arrangements: '跨境安排' };
+const viewTitles = { projects: '项目与费用', assessment: '评估流程', arrangements: '跨境安排' };
 const pagePath = location.pathname.replace(/\/$/, '').split('/').at(-1);
-const page = Object.hasOwn(viewTitles, pagePath) ? pagePath : 'home';
-const params = new URLSearchParams(location.search);
+const programMatch = location.pathname.match(/^\/portfolio\/projects\/([a-z0-9-]+)\/?$/);
+const page = programMatch ? 'program' : Object.hasOwn(viewTitles, pagePath) ? pagePath : 'home';
 const dialog = $('#advisorDialog');
 const form = $('#programAdvisorForm');
 const periodField = $('#consultPeriodField');
-const newProgramStatus = '新项目 · 开放评估登记';
+const pendingPeriodCopy = '期次待确认，可先咨询流程。';
+const regionStatus = {
+    active: '可咨询安排',
+    connecting: '对接准备中',
+    preparing: '筹备中',
+};
 
+document.body.dataset.view = page;
 for (const view of document.querySelectorAll('[data-page]')) view.hidden = view.dataset.page !== page;
 if (page !== 'home') {
-    document.title = viewTitles[page] + ' · ARKSOMA';
-    $('.site-nav [data-nav="' + page + '"]').setAttribute('aria-current', 'page');
-}
-
-function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, (char) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[char]));
+    const nav = page === 'program' ? 'projects' : page;
+    document.title = viewTitles[nav] + ' · ARKSOMA';
+    $('.site-nav [data-nav="' + nav + '"]').setAttribute('aria-current', 'page');
 }
 
 async function requestJson(url, options) {
@@ -27,7 +30,20 @@ async function requestJson(url, options) {
     return body;
 }
 
-const catalogRequest = requestJson('/api/public/programs', { cache: 'no-store' }).catch(() => null);
+let catalogRequest;
+try {
+    const catalogSeed = $('#portfolioCatalogSeed');
+    if (catalogSeed) catalogRequest = Promise.resolve(JSON.parse(catalogSeed.textContent));
+} catch {
+    // Fall back to the API if a cached shell has an invalid seed.
+}
+function getCatalog() {
+    catalogRequest ??= requestJson('/api/public/programs', { cache: 'no-store' }).catch(() => {
+        catalogRequest = undefined;
+        return null;
+    });
+    return catalogRequest;
+}
 let periodsRequest;
 function getPeriods() {
     periodsRequest ??= requestJson('/api/public/program-periods', { cache: 'no-store' })
@@ -36,128 +52,170 @@ function getPeriods() {
     return periodsRequest;
 }
 
-function projectHref({ group, project } = {}) {
-    const search = new URLSearchParams();
-    if (group) search.set('group', group);
-    if (project) search.set('project', project);
-    return '/portfolio/projects' + (search.size ? '?' + search : '') + (project ? '#program' : '');
-}
-
 function showPeriodList(root, periods) {
     if (!root) return;
-    if (!periods?.length) {
-        root.innerHTML = '<p>暂无可读期次。顾问可以协助确认近期安排。</p>';
+    const available = (periods || []).filter(({ closed }) => !closed);
+    if (!available.length) {
+        root.innerHTML = '<p class="period-label">' + pendingPeriodCopy + '</p>';
         return;
     }
-    const intro = periods.some(({ closed }) => !closed)
-        ? '以下为原站发布的期次。确定接诊方案后，由顾问再次确认档期。'
-        : '当前目录内的期次可供参考。您可先登记，由顾问协调后续日期。';
-    const items = periods.map(({ label, href, closed, special }) => {
-        const note = [special ? '敬亲礼遇期' : '', closed ? '归档参考' : '可登记意向'].filter(Boolean).join(' · ');
-        return '<li><div><span>' + escapeHtml(label) + '</span><small>' + note +
-            '</small></div><a class="text-action" href="' + escapeHtml(href) + '">查看原期次</a></li>';
-    }).join('');
-    root.innerHTML = '<p>' + intro + '</p><ul class="period-items">' + items + '</ul>';
+    const items = available.map(({ label }) =>
+        '<li><span>' + escapeHtml(label) + '</span><small>可登记意向</small></li>').join('');
+    root.innerHTML = '<p class="period-label">近期意向期次，接诊日期由机构确认。</p>' +
+        '<ul class="period-items">' + items + '</ul>';
+}
+
+function programStatus(program) {
+    if (program.pendingIntake) return '接诊待确认';
+    return program.early ? '可登记评估意向' : '可咨询';
 }
 
 function quoteMarkup(program) {
+    const help = '<details class="quote-help"><summary aria-label="费用说明">?</summary>' +
+        '<p>报价按项目所列单位计费。方案范围、税费和包含项以书面报价确认。</p></details>';
     if (!program.quote) {
-        return '<div class="price-block"><strong>预约后获取报价</strong><small>计费单位 · ' +
-            escapeHtml(program.billing) + '</small></div>';
+        return '<div class="price-summary"><div class="price-heading"><strong>费用待确认</strong>' + help +
+            '</div><small>评估后提供书面费用明细</small></div>';
     }
-    const { currency, min, max, tax } = program.quote;
-    const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: currency === 'JPY' ? 0 : 2 });
-    const range = max !== undefined && max !== min ? '–' + number.format(max) : '';
-    const taxLabel = { inclusive: '含税参考', exclusive: '未税参考', unspecified: '税费待确认' }[tax];
-    return '<div class="price-block"><strong>' + escapeHtml(currency) + ' ' + number.format(min) + range +
-        '</strong><small>参考预算 / ' + escapeHtml(program.billing) + ' · ' + taxLabel +
-        ' · 以接诊方案和书面报价为准</small></div>';
+    const taxLabel = { inclusive: '含税参考', exclusive: '未税参考', unspecified: '税费待确认' }[program.quote.tax];
+    const billing = { 牙: '每牙', 次: '每次', 方案: '每套方案', '6 次': '按 6 次计价' }[program.billing] || program.billing;
+    return '<div class="price-summary"><div class="price-heading"><strong>' + escapeHtml(quoteAmount(program.quote)) +
+        '</strong>' + help + '</div><small>' + escapeHtml(billing) + ' · ' + taxLabel +
+        ' · 以书面报价为准</small></div>';
+}
+
+function detailSections(program) {
+    const fit = program.fit ? '<p>' + escapeHtml(program.fit) + '</p>' : '';
+    const included = program.included ? '<p>' + escapeHtml(program.included) + '</p>' : '';
+    const steps = (program.steps || []).map((step) => '<li>' + escapeHtml(step) + '</li>').join('');
+    return (fit || included
+        ? '<details class="disclosure"><summary>适合咨询与方案范围</summary>' + fit + included + '</details>'
+        : '') +
+        (steps ? '<details class="disclosure"><summary>评估与服务流程</summary><ol>' + steps + '</ol></details>' : '') +
+        (program.featured
+            ? '<details class="disclosure"><summary>近期赴日与期次</summary><div data-period-list><p>正在核对近期档期…</p></div>' +
+                '<a class="text-link" href="/portfolio/arrangements#travelTitle">查看赴日协调流程</a></details>'
+            : '');
 }
 
 function renderDetail(program, group, regionName) {
     const target = $('#program');
-    const status = program.early ? newProgramStatus : program.featured ? '旗舰方案' : '可咨询';
-    const steps = program.steps.map((step) => '<li>' + escapeHtml(step) + '</li>').join('');
-    const included = program.included
-        ? '<h3>方案与包含项</h3><p>' + escapeHtml(program.included) + '</p>'
-        : '';
-    const schedule = program.featured
-        ? '<details class="disclosure" open><summary>旗舰赴日期次</summary><div data-period-list><p>正在读取期次…</p></div></details>' +
-            '<a class="text-action" href="/portfolio/arrangements#travelTitle">查看两次赴日与五日参考行程</a><br>'
-        : '';
+    const summary = program.featured
+        ? '<dl class="program-facts"><div><dt>参考安排</dt><dd>两次赴日</dd></div>' +
+            '<div><dt>方案包含</dt><dd><a class="inline-link" href="' + projectHref({ project: 'blood-panel-120' }) + '">120 项血液检测</a></dd></div></dl>'
+        : '<p class="description">' + escapeHtml(program.summary || '为正式评估补充所需体检资料。') + '</p>';
     target.hidden = false;
+    target.classList.add('paper');
     target.innerHTML =
-        '<a class="text-action mobile-back" href="' + projectHref({ group }) + '">返回项目列表</a>' +
-        '<div class="program-status">' + status + ' · ' + escapeHtml(regionName) + '</div>' +
-        '<h2>' + escapeHtml(program.title) + '</h2><p>' + escapeHtml(program.summary) + '</p>' +
-        '<h3>适合咨询</h3><p>' + escapeHtml(program.fit) + '</p>' +
-        '<h3>评估与服务流程</h3><ol>' + steps + '</ol>' + included + quoteMarkup(program) + schedule +
-        '<button class="outline-gold" type="button" data-advisor="' + escapeHtml(program.id) +
-        '" data-program-title="' + escapeHtml(program.title) + '">' +
-        (program.early ? '登记评估意向' : '预约顾问') + '</button>';
-    if (program.featured) getPeriods().then((periods) => showPeriodList($('[data-period-list]', target), periods));
-    if (location.hash === '#program') requestAnimationFrame(() => {
-        if (matchMedia('(max-width: 680px)').matches) target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'start' });
-    });
+        '<a class="text-link mobile-back" href="' + projectHref({ group }) + '">返回项目列表</a>' +
+        '<p class="program-status">' + escapeHtml([regionName, programStatus(program)].filter(Boolean).join(' · ')) +
+        (program.early ? ' <span class="new-program">2026 新项目</span>' : '') + '</p>' +
+        '<h2><a class="program-title-link" href="' + programHref(program.id) + '">' + escapeHtml(program.title) + '</a></h2>' + summary + quoteMarkup(program) +
+        (program.featured ? '<div class="program-period"><p class="period-label" data-period-summary>' + pendingPeriodCopy + '</p></div>' : '') +
+        '<button class="button button-primary" type="button" data-advisor="' + escapeHtml(program.id) +
+        '" data-program-title="' + escapeHtml(program.title) + '">' + (program.early && !program.pendingIntake ? '登记评估意向' : '先咨询这项方案') + '</button>' +
+        '<a class="text-link detail-read-link" href="' + programHref(program.id) + '">查看完整详情<i class="chevron" aria-hidden="true"></i></a>' +
+        '<small class="consult-caption">首次咨询无需上传报告，预约另行确认</small>' +
+        '<div class="detail-sections">' + detailSections(program) + '</div>';
+    if (program.featured) {
+        const periodsRoot = $('[data-period-list]', target);
+        const periodSummary = $('[data-period-summary]', target);
+        getPeriods().then((periods) => {
+            if (!periodsRoot.isConnected) return;
+            showPeriodList(periodsRoot, periods);
+            if (periods?.some(({ closed }) => !closed)) {
+                periodSummary.textContent = '近期可登记意向，接诊日期由机构确认。';
+            }
+        });
+    }
 }
 
 async function renderProjects() {
-    const data = await catalogRequest;
+    const view = $('#projectsView');
     const content = $('#catalogContent');
+    const filters = $('#catalogFilters');
     const list = $('#catalogList');
+    const detail = $('#program');
+    const data = await getCatalog();
     content.setAttribute('aria-busy', 'false');
     if (!data) {
-        list.innerHTML = '<p role="alert">暂时无法加载项目。</p><button type="button" class="outline-gold" id="retryCatalog">重新加载</button>';
-        $('#retryCatalog').addEventListener('click', () => location.reload());
+        list.innerHTML = '<div><p role="alert">暂时无法加载项目。</p><button type="button" class="button button-outline" id="retryCatalog">重新加载</button></div>';
+        $('#retryCatalog').addEventListener('click', renderProjects, { once: true });
         return;
     }
-    const { groups, programs, regions } = data;
-    const selected = programs.find(({ id }) => id === params.get('project'));
-    const requestedGroup = groups.find(({ id }) => id === params.get('group'))?.id;
-    const group = requestedGroup || selected?.group || '';
-    const allGroups = [{ id: '', label: '全部项目' }, ...groups];
-    const filtered = programs.filter((program) => !group || program.group === group);
-    $('#catalogFilters').innerHTML = allGroups.map(({ id, label }) =>
-        '<a class="filter-link" href="' + projectHref({ group: id }) + '"' +
-        (id === group ? ' aria-current="true"' : '') + '>' + escapeHtml(label) + '</a>'
-    ).join('');
-    list.innerHTML = filtered.map((program) => {
-        const current = program.id === selected?.id;
-        const status = program.early ? newProgramStatus : program.featured ? '旗舰方案 · 含 120 项血液检测' : program.summary;
-        return '<a class="program-link" href="' + projectHref({ group, project: program.id }) + '"' +
-            (current ? ' aria-current="true"' : '') + '><strong>' + escapeHtml(program.title) +
-            '</strong><small>' + escapeHtml(status) + '</small><i class="chevron" aria-hidden="true"></i></a>';
-    }).join('');
-    const detail = filtered.find(({ id }) => id === selected?.id);
-    if (detail) {
-        content.classList.add('has-detail');
-        $('#projectsView').classList.add('catalog-ready');
-        renderDetail(detail, group, regions.find(({ id }) => id === detail.region)?.label || '');
-    } else {
-        const panel = $('#program');
-        panel.hidden = false;
-        panel.innerHTML = '<h2>' + escapeHtml(groups.find(({ id }) => id === group)?.label || '按需要了解项目') +
-            '</h2><p>选择一个项目后，查看适合咨询的情况、服务步骤及费用。</p>';
+
+    const { groups, programs: catalog, regions } = data;
+    if (!filters.children.length) filters.innerHTML = catalogFilters(groups);
+    let currentGroup = list.dataset.initialGroup;
+    let currentProject;
+    function displayLocation({ moveFocus = false, scrollToDetail = false } = {}) {
+        const { selected, group } = catalogSelection(data, new URLSearchParams(location.search));
+        const narrow = matchMedia('(max-width: 413px)').matches;
+        if (group !== currentGroup) {
+            list.innerHTML = catalogRows(catalog, group);
+            list.scrollTop = 0;
+            currentGroup = group;
+        }
+        for (const link of filters.querySelectorAll('[data-group]')) {
+            if (link.dataset.group === group) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
+        }
+        for (const link of list.querySelectorAll('[data-project]')) {
+            if (link.dataset.project === selected?.id) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
+        }
+        content.classList.toggle('has-detail', Boolean(selected));
+        view.classList.toggle('catalog-ready', Boolean(selected));
+        if (selected && selected.id !== currentProject) {
+            renderDetail(selected, group, regions.find(({ id }) => id === selected.region)?.label || '');
+        } else if (!selected) {
+            detail.hidden = true;
+            detail.replaceChildren();
+        }
+        currentProject = selected?.id;
+        if (selected && (scrollToDetail || narrow)) {
+            if (moveFocus || narrow) detail.focus({ preventScroll: true });
+            detail.scrollIntoView({ block: 'start' });
+        } else if (moveFocus) {
+            const focusTarget = selected ? detail : $('[aria-current]', filters);
+            focusTarget?.focus({ preventScroll: true });
+            if (!selected) filters.scrollIntoView({ block: 'nearest' });
+        }
     }
+
+    displayLocation({ scrollToDetail: location.hash === '#program' });
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('a[href]');
+        if (!link || link.target || link.hasAttribute('download')) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || url.pathname !== '/portfolio/projects') return;
+        event.preventDefault();
+        if (url.href === location.href) return;
+        const returning = link.classList.contains('mobile-back');
+        history.pushState(null, '', url);
+        displayLocation({ moveFocus: returning || event.detail === 0 });
+    });
+    window.addEventListener('popstate', () => displayLocation());
+    content.dataset.interactive = 'true';
 }
 
 async function updateConsultPeriods() {
     const period = form.elements.periodId;
-    const featured = form.elements.programId.value === 'autologous-stem-cells';
-    periodField.hidden = !featured;
-    period.disabled = !featured;
-    if (!featured) {
-        period.value = '';
-        periodField.querySelector('select').replaceChildren();
+    const current = period.value;
+    periodField.hidden = true;
+    period.disabled = true;
+    if (form.elements.programId.value !== 'autologous-stem-cells') {
+        period.replaceChildren();
         return;
     }
-    if (!period.options.length) period.add(new Option('由顾问协助协调期次', ''));
-    const options = await getPeriods();
-    if (periodField.hidden) return;
-    const current = period.value;
+    const version = popupVersion;
+    const options = (await getPeriods() || []).filter(({ closed }) => !closed);
+    if (version !== popupVersion || form.elements.programId.value !== 'autologous-stem-cells') return;
     period.replaceChildren(new Option('由顾问协助协调期次', ''),
-        ...(options || []).filter(({ closed }) => !closed).map(({ id, label }) => new Option(label, id, false, id === current)));
+        ...options.map(({ id, label }) => new Option(label, id, false, id === current)));
+    periodField.hidden = options.length === 0;
+    period.disabled = periodField.hidden;
 }
 
 let consultationAttempt;
@@ -168,35 +226,38 @@ function newConsultId() {
     return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 }
 
-function setAdvisorPrograms(programs, selectedId, selectedTitle) {
-    const available = programs.slice();
-    if (selectedId && !available.some(({ id }) => id === selectedId)) {
-        available.push({ id: selectedId, title: selectedTitle });
-    }
-    const select = form.elements.programId;
-    select.replaceChildren(new Option('请顾问协助梳理', ''),
-        ...available.map(({ id, title }) => new Option(title, id, false, id === selectedId)));
-}
-
-async function showAdvisor(programId = '', programTitle = '') {
+async function showAdvisor(programId = '') {
     const version = ++popupVersion;
     const success = $('#advisorReceived');
     if (!success.hidden) form.reset();
     success.hidden = true;
     $('#advisorFields').hidden = false;
     reportStatus.textContent = '';
-    setAdvisorPrograms([], programId, programTitle);
-    updateConsultPeriods();
+    $('.advisor-extras').open = false;
+    const select = form.elements.programId;
+    const button = $('button[type="submit"]', form);
+    select.replaceChildren(new Option('正在读取项目…', ''));
+    select.disabled = true;
+    button.disabled = true;
+    periodField.hidden = true;
+    form.elements.periodId.disabled = true;
     if (!dialog.open) dialog.showModal();
-    const data = await catalogRequest;
-    if (version !== popupVersion || !dialog.open || !data) return;
-    const selectedId = form.elements.programId.value;
-    setAdvisorPrograms([...data.programs, ...(data.support || [])], selectedId, programTitle);
+    const data = await getCatalog();
+    if (version !== popupVersion || !dialog.open) return;
+    if (!data) {
+        reportStatus.textContent = '项目暂时无法加载，请关闭后重试。';
+        return;
+    }
+    select.replaceChildren(new Option('请选择项目或地区', ''),
+        ...data.consultationOptions.map(({ id, title }) => new Option(title, id, false, id === programId)));
+    select.disabled = false;
+    button.disabled = false;
+    updateConsultPeriods();
 }
 
 document.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-advisor]');
-    if (trigger) showAdvisor(trigger.dataset.advisor, trigger.dataset.programTitle);
+    if (trigger) showAdvisor(trigger.dataset.advisor);
 });
 dialog.addEventListener('cancel', event => {
     if (consultationSubmitting) event.preventDefault();
@@ -242,19 +303,55 @@ form.addEventListener('submit', async (event) => {
     }
 });
 
+$('[data-site-info]').addEventListener('click', () => $('#siteInfoDialog').showModal());
+$('[data-site-year]').textContent = new Date().getFullYear();
+
+function observeSections(root) {
+    const desktop = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    if (!desktop.matches || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.replace('section-pending', 'section-entered');
+            observer.unobserve(entry.target);
+        }
+    }, { rootMargin: '0px 0px -36px' });
+    for (const section of root.querySelectorAll('[data-reveal]')) {
+        if (section.getBoundingClientRect().top <= innerHeight || section.closest('details')) continue;
+        section.classList.add('section-pending');
+        observer.observe(section);
+    }
+}
+
 if (page === 'projects') renderProjects();
-if (page === 'assessment') {
-    catalogRequest.then((data) => {
-        const checkup = data?.support.find(({ id }) => id === 'basic-checkup');
-        if (checkup?.quote) $('#checkupEstimate').innerHTML = quoteMarkup(checkup);
-    });
+if (page !== 'program') {
+    const activeView = $('[data-page="' + page + '"]');
+    requestAnimationFrame(() => observeSections(activeView));
+}
+if (page === 'program') {
+    const root = $('#programPage');
+    const catalog = getCatalog();
+    import('./portfolio-project.mjs')
+        .then(({ renderProgramPage }) => renderProgramPage(root, programMatch[1], catalog, { programStatus, quoteMarkup, observeSections }))
+        .catch(() => {
+            root.innerHTML = '<div class="content interior"><h1>项目详情暂不可用</h1>' +
+                '<a class="text-link" href="/portfolio/projects">返回项目目录</a></div>';
+        });
 }
 if (page === 'arrangements') {
-    getPeriods().then((periods) => showPeriodList($('[data-period-list]'), periods));
-    catalogRequest.then((data) => {
-        $('#destinationList').innerHTML = data?.regions.map(({ label, status }) =>
-            '<div><strong>' + escapeHtml(label) + '</strong><small>' +
-            (status === 'active' ? '可咨询' : '筹备中') + '</small></div>'
-        ).join('') || '<p>可向顾问了解目前支持的地区。</p>';
+    getPeriods().then((periods) => showPeriodList($('#arrangementPeriods'), periods));
+    getCatalog().then((data) => {
+        const notes = {
+            jp: '可咨询接诊评估、赴日协调与回国随访。具体方案和日期由接诊机构确认。',
+            tr: '正在准备服务对接，可先了解接诊方向及评估资料。具体项目、费用和开放时间详询顾问。',
+            ua: '目前处于筹备阶段。服务范围及开放时间详询顾问。',
+        };
+        $('#destinationList').innerHTML = data?.regions.map(({ id, label, status, inquiryId }) =>
+            '<details class="disclosure' + (status === 'active' ? ' active-region' : '') + '"><summary><strong>' +
+            escapeHtml(label) + '</strong><small>' + escapeHtml(regionStatus[status] || '待确认') +
+            '</small></summary><p>' + escapeHtml(notes[id] || '具体安排待确认。') + '</p>' +
+            (inquiryId ? '<button class="text-link plain-button region-inquiry" type="button" data-advisor="' +
+                escapeHtml(inquiryId) + '">详询顾问<i class="chevron" aria-hidden="true"></i></button>' : '') + '</details>'
+        ).join('') || '<p>暂时无法读取地区进度。你可以先联系顾问。</p>';
     });
 }

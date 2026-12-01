@@ -11,9 +11,15 @@ let child;
 let baseUrl;
 let runtimeDir;
 let salesOneId;
+const archivedQuote = { show: true, amounts: { JPY: { min: 41000, tax: 'unspecified' } } };
 
 test.before(async () => {
     runtimeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wascell-admin-integration-'));
+    const businessDir = path.join(runtimeDir, 'business');
+    await fs.mkdir(businessDir);
+    await fs.writeFile(path.join(businessDir, 'business-config.json'), JSON.stringify({
+        programPricing: { revision: 0, show: false, currency: 'JPY', quotes: { 'basic-checkup': archivedQuote } },
+    }));
     const integrationStaff = createStaffStore({ dataDir: path.join(runtimeDir, 'staff') });
     salesOneId = (await integrationStaff.createSales({
         username: 'sales.integration',
@@ -33,7 +39,7 @@ test.before(async () => {
             ADVISOR_DATA_DIR: path.join(runtimeDir, 'data'),
             ADVISOR_UPLOAD_DIR: path.join(runtimeDir, 'uploads'),
             STAFF_DATA_DIR: path.join(runtimeDir, 'staff'),
-            BUSINESS_DATA_DIR: path.join(runtimeDir, 'business'),
+            BUSINESS_DATA_DIR: businessDir,
             KNOWLEDGE_DATA_DIR: path.join(runtimeDir, 'knowledge'),
             SERVICE_CASE_DATA_DIR: path.join(runtimeDir, 'service-cases'),
             TRAFFIC_STATS_FILE: path.join(runtimeDir, 'traffic.json'),
@@ -70,7 +76,13 @@ test('program price controls authorize the owner and expose only the selected pu
     const before = await fetch(publicUrl);
     assert.equal(before.status, 200);
     const original = await before.json();
-    assert.equal(original.programs.length, 11);
+    assert.equal(original.programs.length, 13);
+    assert.equal(original.programs[0].title, '自体间充质干细胞');
+    assert.deepEqual(original.programs.filter(program => program.early).map(program => program.id),
+        ['vital-pulp-preservation', 'dental-pulp-regeneration', 'hair-follicle']);
+    assert.ok(original.programs.every(program => !Object.hasOwn(program, 'source')));
+    assert.deepEqual(original.consultationOptions.map(({ id }) => id),
+        [...original.programs.map(({ id }) => id), 'turkey-inquiry', 'ukraine-inquiry']);
     assert.equal(original.programs.some((program) => Object.hasOwn(program, 'quote')), false);
     assert.equal((await fetch(settingsUrl)).status, 401);
 
@@ -89,6 +101,8 @@ test('program price controls authorize the owner and expose only the selected pu
     const existing = await fetch(settingsUrl, { headers });
     assert.equal(existing.status, 200);
     const initial = await existing.json();
+    assert.deepEqual(initial.programs.map(({ id }) => id), original.programs.map(({ id }) => id));
+    assert.equal(Object.hasOwn(initial.pricing.quotes, 'basic-checkup'), false);
     const pricing = {
         revision: initial.pricing.revision, show: true, currency: 'JPY',
         quotes: {
@@ -109,6 +123,11 @@ test('program price controls authorize the owner and expose only the selected pu
     const dental = (catalog) => catalog.programs.find((program) => program.id === 'periodontal-regeneration');
     assert.deepEqual(dental(active).quote, { currency: 'JPY', min: 3300000, tax: 'inclusive' });
     assert.ok(!JSON.stringify(active).includes('22000.55'));
+    const catalogPage = await (await fetch(baseUrl + '/portfolio/projects?group=oral-hair')).text();
+    assert.match(catalogPage, /3,300,000 日元/);
+    assert.doesNotMatch(catalogPage, /22000\.55|basic-checkup/);
+    const stored = JSON.parse(await fs.readFile(path.join(runtimeDir, 'business', 'business-config.json'), 'utf8'));
+    assert.deepEqual(stored.programPricing.quotes['basic-checkup'], archivedQuote);
     assert.equal((await update(pricing)).status, 409);
 
     pricing.revision++;
@@ -129,9 +148,23 @@ test('portfolio routes load and a selected project stays attached to a consultat
     for (const route of ['/', '/portfolio', '/portfolio/projects', '/portfolio/assessment', '/portfolio/arrangements']) {
         const response = await fetch(baseUrl + route);
         assert.equal(response.status, 200);
-        assert.match(await response.text(), /探索再生项目/);
+        assert.match(await response.text(), /查看项目与费用/);
     }
     const legacy = await fetch(baseUrl + '/flagship-journey');
+    const catalogHtml = await (await fetch(baseUrl + '/portfolio/projects?group=oral-hair')).text();
+    assert.equal((catalogHtml.match(/class="program-item/g) || []).length, 4);
+    assert.match(catalogHtml, /data-initial-group="oral-hair"/);
+    assert.match(catalogHtml, /id="portfolioCatalogSeed"/);
+    assert.doesNotMatch(catalogHtml, /基础体检/);
+    for (const id of ['autologous-stem-cells', 'vital-pulp-preservation', 'dental-pulp-regeneration']) {
+        const detail = await fetch(baseUrl + '/portfolio/projects/' + id);
+        assert.equal(detail.status, 200);
+        assert.match(await detail.text(), /id="programPage"/);
+    }
+    assert.equal((await fetch(baseUrl + '/portfolio/projects/unknown-project')).status, 404);
+    const retired = await fetch(baseUrl + '/portfolio/projects/basic-checkup', { redirect: 'manual' });
+    assert.equal(retired.status, 302);
+    assert.equal(retired.headers.get('location'), '/portfolio/projects');
     assert.equal(legacy.status, 200);
     assert.match(await legacy.text(), /periodSheet/);
     const published = await (await fetch(baseUrl + '/api/public/program-periods')).json();
@@ -191,4 +224,20 @@ test('portfolio routes load and a selected project stays attached to a consultat
     assert.equal(customer.programLabel, '自体毛囊细胞方案');
     assert.equal(customer.reportStatus, 'incomplete');
     assert.equal(customer.contactConsent, undefined);
+
+    for (const [id, title] of [['turkey-inquiry', '土耳其跨境咨询'], ['ukraine-inquiry', '乌克兰跨境咨询']]) {
+        body.set('programId', id);
+        body.set('submissionKey', 'portfolio-test-' + id);
+        const regional = await fetch(applicationUrl, { method: 'POST', body });
+        assert.equal(regional.status, 201);
+        const { orderId: regionalOrderId } = await regional.json();
+        const stored = await (await fetch(baseUrl + '/api/owner/applications/' + regionalOrderId, {
+            headers: { cookie: owner.headers.get('set-cookie') },
+        })).json();
+        assert.equal(stored.programId, id);
+        assert.equal(stored.programLabel, title);
+    }
+    body.set('programId', 'basic-checkup');
+    body.set('submissionKey', 'portfolio-test-retired');
+    assert.equal((await fetch(applicationUrl, { method: 'POST', body })).status, 400);
 });

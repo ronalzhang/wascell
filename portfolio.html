@@ -3,163 +3,200 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta name="description" content="ARKSOMA 方舟计划。细胞科技与个体化健康服务，从资料预审到跨境安排、回国随访。">
-    <title>ARKSOMA · 再生科学与个体化健康服务</title>
+    <meta name="description" content="ARKSOMA 提供国际再生项目的评估协调、预约及回国随访服务。">
+    <title>ARKSOMA · 国际再生项目服务</title>
     <link rel="icon" href="/favicon.png">
     <link rel="stylesheet" href="/portfolio.css">
-    <script src="/portfolio.mjs?v=20261122-3" type="module"></script>
+    <link rel="modulepreload" href="/portfolio-catalog-view.mjs">
+    <script src="/portfolio.mjs" type="module"></script>
 </head>
-<body>
+<body data-view="home">
     <a class="skip-link" href="#content">跳到页面内容</a>
     <header class="site-header">
-        <div class="site-bar">
+        <div class="site-bar content">
             <a href="/" class="wordmark" aria-label="ARKSOMA 首页">ARKSOMA</a>
             <nav class="site-nav" aria-label="主导航">
-                <a href="/portfolio/projects" data-nav="projects">再生项目</a>
-                <a href="/portfolio/assessment" data-nav="assessment">评估与预约</a>
+                <a href="/portfolio/projects" data-nav="projects">项目与费用</a>
+                <a href="/portfolio/assessment" data-nav="assessment">评估流程</a>
                 <a href="/portfolio/arrangements" data-nav="arrangements">跨境安排</a>
             </nav>
-            <button class="outline-gold nav-request" type="button" data-advisor>预约顾问</button>
+            <button class="button button-outline nav-request" type="button" data-advisor>联系顾问</button>
         </div>
     </header>
 
     <main id="content" tabindex="-1">
         <div id="homeView" data-page="home">
             <section class="hero" aria-labelledby="heroTitle">
-                <div class="content hero-copy">
-                    <h1 id="heroTitle">再生科学，从<br>专业评估开始</h1>
-                    <p>细胞科技与个体化健康服务</p>
-                    <a class="glass-action" href="/portfolio/projects">探索再生项目<span class="chevron" aria-hidden="true"></span></a>
+                <div class="hero-art" aria-hidden="true"></div>
+                <div class="content hero-layout"><div class="hero-copy">
+                    <p class="eyebrow">国际再生项目服务</p>
+                    <h1 id="heroTitle">再生项目，<br>从专业评估开始</h1>
+                    <p class="hero-description">协助海外评估、预约及回国随访。诊疗由接诊机构及医生负责。</p>
+                    <div class="actions">
+                        <a class="button button-primary" href="/portfolio/projects">查看项目与费用<i class="action-arrow" aria-hidden="true"></i></a>
+                        <a class="text-link" href="/portfolio/assessment">了解评估流程</a>
+                    </div>
+                </div></div>
+            </section>
+
+            <section class="home-feature" aria-labelledby="homeFeatureTitle">
+                <div class="content feature-layout" data-reveal>
+                    <h2 id="homeFeatureTitle">自体间充质干细胞</h2>
+                    <ul class="feature-facts" role="list">
+                        <li>参考两次赴日</li>
+                        <li>包含 120 项血液检测</li>
+                    </ul>
+                    <a class="button button-primary" href="/portfolio/projects/autologous-stem-cells" aria-label="查看自体间充质干细胞方案">查看方案<i class="action-arrow" aria-hidden="true"></i></a>
                 </div>
             </section>
-            <section class="content home-directory">
-                <h2 class="ruled-heading">再生项目</h2>
-                <div class="directory-categories">
-                    <a href="/portfolio/projects?group=cell"><img src="/imgs/arksoma/portfolio-cell.svg" alt="" width="48" height="48"><span>细胞与免疫</span><i class="chevron" aria-hidden="true"></i></a>
-                    <a href="/portfolio/projects?group=blood"><img src="/imgs/arksoma/portfolio-blood.svg" alt="" width="48" height="48"><span>血液与健康评估</span><i class="chevron" aria-hidden="true"></i></a>
-                    <a href="/portfolio/projects?group=oncology"><img src="/imgs/arksoma/portfolio-specialty.svg" alt="" width="48" height="48"><span>肿瘤相关专项</span><i class="chevron" aria-hidden="true"></i></a>
-                    <a href="/portfolio/projects?group=oral-hair"><img src="/imgs/arksoma/portfolio-oral.svg" alt="" width="48" height="48"><span>口腔与毛发</span><i class="chevron" aria-hidden="true"></i></a>
+
+            <section class="paper home-path" aria-labelledby="homePathTitle">
+                <div class="content home-path-layout" data-reveal>
+                    <h2 id="homePathTitle">从咨询到预约</h2>
+                    <ol class="process-strip" role="list">
+                        <li>首次沟通</li><li>接诊机构评估</li><li>书面报价与排期</li><li>确认是否预约</li>
+                    </ol>
                 </div>
-                <a class="flagship-link" href="/portfolio/projects?project=autologous-stem-cells#program">
-                    <img src="/imgs/arksoma/portfolio-specialty.svg" alt="" width="42" height="42">
-                    <span class="flagship-description"><strong>旗舰自体干细胞</strong><small>含 120 项血液检测</small></span>
-                    <span class="flagship-cta">查看方案与期次<i class="chevron" aria-hidden="true"></i></span>
-                </a>
-            </section>
-            <section class="content home-services">
-                <h2 class="ruled-heading">顾问如何全程协助</h2>
-                <div class="deliverables">
-                    <article><h3>资料清单与预审</h3><p>确认已有报告、待补资料和需要由机构回答的问题。</p></article>
-                    <article><h3>方案与书面报价</h3><p>协调接诊评估，明确包含项、费用拆分与确认条件。</p></article>
-                    <article><h3>到院与回国随访</h3><p>衔接翻译、到院时点和复诊计划，整理可供后续查阅的记录。</p></article>
-                </div>
-                <a class="text-action" href="/portfolio/assessment">了解评估与预约</a>
             </section>
         </div>
 
-        <div class="content interior" id="projectsView" data-page="projects" hidden>
-            <header class="page-intro">
-                <h1>再生项目</h1>
-                <p>按需求浏览项目。每项均有咨询对象、评估流程及费用说明。</p>
+        <div class="portfolio-index" id="projectsView" data-page="projects" hidden>
+            <header class="page-intro portfolio-masthead catalog-masthead">
+                <div class="content masthead-copy">
+                    <h1>项目与费用</h1>
+                    <p>按类别查看可咨询项目与费用说明。</p>
+                </div>
             </header>
-            <div class="catalog-filters" id="catalogFilters" aria-label="按类别筛选"></div>
-            <div class="catalog-split" id="catalogContent" aria-busy="true">
-                <div id="catalogList" class="catalog-list" aria-label="项目列表"><p>正在读取项目目录…</p></div>
-                <article id="program" class="program-detail" tabindex="-1" hidden></article>
+            <div class="content index-body">
+                <nav class="catalog-filters" id="catalogFilters" aria-label="按类别筛选"><!-- portfolio-catalog-filters --></nav>
+                <div class="catalog-split" id="catalogContent" aria-busy="true">
+                    <nav id="catalogList" class="catalog-list" aria-label="项目列表"><!-- portfolio-catalog-list --><p>正在读取项目目录…</p></nav>
+                    <article id="program" class="program-detail" tabindex="-1" hidden></article>
+                </div>
             </div>
         </div>
 
-        <div class="content interior" id="assessmentView" data-page="assessment" hidden>
-            <header class="page-intro">
-                <h1>评估与预约</h1>
-                <p>先说清您想了解的问题，再由顾问协同资料准备、机构评估与后续安排。</p>
-                <button class="outline-gold" type="button" data-advisor>预约顾问</button>
-            </header>
-            <ol class="assessment-steps">
-                <li><strong>登记关注方向</strong><p>留下联系方式、关注项目与回联需求。顾问据此给出准备清单。</p></li>
-                <li><strong>复核健康资料</strong><p>每次正式项目申请需近 6 个月的详细体检报告。接诊机构可能要求更近期的报告或专科资料。顾问协助补齐缺项，或协调基础体检。</p></li>
-                <li><strong>机构评估与明细报价</strong><p>确认接诊院区、适用范围、安排与风险。报价注明币种、次数、包含项、可选项及适用的活动减免。</p></li>
-                <li><strong>确认后续安排</strong><p>在您确认方案后，再衔接期次、到院、翻译与后续复查。</p></li>
-            </ol>
-            <section class="service-note">
-                <h2>体检与检测包含项</h2>
-                <p>基础体检用于补齐申请资料，顾问会在报价中注明费用与当期可用权益。120 项血液检测可以单独安排，也是旗舰自体干细胞方案的包含项。</p>
-                <div id="checkupEstimate"></div>
-                <button class="outline-gold" type="button" data-advisor="basic-checkup" data-program-title="基础体检（申请支持）">咨询基础体检</button>
-            </section>
+        <div id="programPage" data-page="program" hidden>
+            <p class="content interior" role="status">正在读取项目详情…</p>
         </div>
 
-        <div class="content interior" id="arrangementsView" data-page="arrangements" hidden>
-            <header class="page-intro">
-                <h1>跨境安排</h1>
-                <p>先确定接诊方案，再确认出行与后续安排。顾问会提供到院资料、行程节点和复查事项。</p>
+        <div class="portfolio-index" id="assessmentView" data-page="assessment" hidden>
+            <header class="page-intro portfolio-masthead assessment-masthead">
+                <div class="content masthead-copy">
+                    <h1>评估流程</h1>
+                    <p>先了解需要准备什么，再决定是否安排预约。</p>
+                    <button class="button button-primary" type="button" data-advisor>开始咨询<i class="action-arrow" aria-hidden="true"></i></button>
+                </div>
             </header>
-            <div id="destinationList" class="destination-list" aria-label="服务地区"><p>正在读取服务地区…</p></div>
-            <section class="travel-section" aria-labelledby="travelTitle">
-                <h2 id="travelTitle" class="ruled-heading">旗舰自体干细胞 · 两次赴日</h2>
-                <ol class="travel-timeline">
-                    <li><strong>首次赴日 · 约 5 天</strong><p>完成机构面诊、必要检查与自体采集。其余安排以状态和当期为准。</p></li>
-                    <li><strong>制备与排期 · 原安排不少于 4 周</strong><p>机构确认制备周期。顾问衔接进度、资料与回院日期。</p></li>
-                    <li><strong>第二次赴日 · 约 1 天</strong><p>按方案回院完成回输与观察，并取得复诊与回国随访安排。</p></li>
-                </ol>
-                <details class="disclosure itinerary">
-                    <summary>展开五日私享参考行程</summary>
-                    <p>文化安排结合休息、机构日程和同行需求确认。</p>
-                    <ol>
-                        <li><strong>第 1 日</strong> 东京抵达与顾问会合，东京湾私席可选。</li>
-                        <li><strong>第 2 日</strong> 完成必要准备与到院安排，依状态安排茶与舞体验。</li>
-                        <li><strong>第 3 日</strong> 东京茶室交流与休息。</li>
-                        <li><strong>第 4 日</strong> 京都庭园参访。</li>
-                        <li><strong>第 5 日</strong> 香道体验与首次赴日收尾。</li>
+            <ol class="content assessment-steps index-body" role="list" data-reveal>
+                <li><h2>首次沟通</h2><p>选择关注的项目或地区，留下一个回联方式。首次咨询无需上传报告。</p></li>
+                <li><h2>接诊机构评估</h2><p>正式申请请准备近六个月的详细体检报告。顾问协助整理，接诊医生确认需要补做的检查。</p></li>
+                <li><h2>书面报价与排期</h2><p>顾问协助核对地点、包含项和费用。接诊机构评估后确认可选日期。</p></li>
+                <li><h2>确认是否预约</h2><p>确认方案后，顾问协调到院、翻译及回国后的复查安排。</p></li>
+            </ol>
+        </div>
+
+        <div class="portfolio-index" id="arrangementsView" data-page="arrangements" hidden>
+            <header class="page-intro portfolio-masthead arrangements-masthead">
+                <div class="content masthead-copy">
+                    <h1>跨境安排</h1>
+                    <p>查看各地服务进度与到院准备事项。</p>
+                </div>
+            </header>
+            <div class="content index-body">
+                <div id="destinationList" class="destination-list" aria-label="服务地区"><p>正在读取服务地区…</p></div>
+                <section class="travel-section" aria-labelledby="travelTitle" data-reveal>
+                    <h2 id="travelTitle">自体间充质干细胞赴日安排</h2>
+                    <ol class="process-strip travel-timeline">
+                        <li>首次到院</li><li>制备与排期</li><li>第二次到院</li>
                     </ol>
-                    <a class="text-action" href="/flagship-journey#itinerary">查看原站五日安排</a>
-                </details>
-                <details class="disclosure" id="arrangementPeriods">
-                    <summary>查看赴日期次</summary>
-                    <div data-period-list><p>正在读取期次…</p></div>
-                </details>
-                <button class="outline-gold" type="button" data-advisor="autologous-stem-cells" data-program-title="旗舰自体干细胞">咨询旗舰赴日安排</button>
-            </section>
+                    <div class="travel-details">
+                        <details class="disclosure">
+                            <summary>到院与回国随访</summary>
+                            <p>参考两次赴日。首次到院完成机构评估、检查及确认后的采集。制备结束后由机构确认第二次到院，顾问衔接回国随访。每次停留与制备时间以机构安排为准。</p>
+                        </details>
+                        <details class="disclosure itinerary">
+                            <summary>五日参考行程</summary>
+                            <p>此为文化体验参考。到院、休息和出行顺序按当期安排确认。</p>
+                            <ol>
+                                <li>东京抵达与顾问会合。</li>
+                                <li>结合到院安排，茶与舞体验可选。</li>
+                                <li>东京茶室交流与休息。</li>
+                                <li>京都庭园参访。</li>
+                                <li>香道体验与首次赴日收尾。</li>
+                            </ol>
+                        </details>
+                    </div>
+                    <div class="travel-actions">
+                        <div id="arrangementPeriods" data-period-list aria-live="polite"><p>正在核对近期档期…</p></div>
+                        <button class="button button-primary" type="button" data-advisor="autologous-stem-cells" data-program-title="自体间充质干细胞">咨询赴日安排</button>
+                    </div>
+                </section>
+            </div>
         </div>
     </main>
 
-    <footer class="content site-footer">
-        <a href="/" class="wordmark">ARKSOMA</a>
-        <p>ARKSOMA 提供评估准备、预约协调与随访衔接。诊疗判断和实施由接诊机构及医生负责。</p>
+    <footer class="site-footer">
+        <div class="content footer-layout">
+            <div class="footer-brand">
+                <a href="/" class="wordmark">ARKSOMA.com</a>
+                <small>© <span data-site-year>2026</span></small>
+            </div>
+            <p>ARKSOMA 协助海外评估、预约及回国随访。接诊判断与诊疗由接诊机构及医生负责。</p>
+            <div class="footer-support">
+                <button type="button" class="text-link plain-button" data-advisor>联系顾问</button>
+                <button type="button" class="text-link plain-button" data-site-info>服务与隐私</button>
+            </div>
+        </div>
     </footer>
+
+    <dialog id="siteInfoDialog" class="advisor-modal" aria-labelledby="siteInfoTitle">
+        <div class="dialog-top">
+            <h2 id="siteInfoTitle">服务与隐私</h2>
+            <form method="dialog"><button type="submit" class="plain-button">关闭</button></form>
+        </div>
+        <p class="form-intro">ARKSOMA 提供资料准备、预约协调和随访衔接。顾问协助核对当地币报价、服务范围和日期，具体内容以预约前确认的书面明细为准。</p>
+        <p class="form-intro">咨询表单收集称呼、回联方式、关注项目和体检报告状态。经你同意，这些信息用于回复和安排咨询。对已提交资料有疑问，可通过本站联系顾问。</p>
+    </dialog>
 
     <dialog id="advisorDialog" aria-labelledby="advisorTitle" class="advisor-modal">
         <div class="dialog-top">
-            <h2 id="advisorTitle">预约私人顾问</h2>
-            <form method="dialog"><button type="submit" class="text-action">关闭</button></form>
+            <h2 id="advisorTitle">首次咨询</h2>
+            <form method="dialog"><button type="submit" class="plain-button">关闭</button></form>
         </div>
         <div id="advisorFields">
-            <p>请留下联系方式和关注方向。顾问会与您确认沟通时间、准备资料和后续安排。</p>
+            <p class="form-intro">留下一个回联方式，顾问会与你确认下一步。首次咨询无需上传报告。</p>
             <form id="programAdvisorForm">
                 <div class="form-grid">
-                    <label>怎么称呼您<input name="name" autocomplete="name" required maxlength="80"></label>
-                    <label>微信 / 手机 / 邮箱<input name="contact" autocomplete="on" required maxlength="120"></label>
-                    <label>关注项目<select name="programId"><option value="">请顾问协助梳理</option></select></label>
-                    <label>近 6 个月体检报告<select name="reportStatus">
-                        <option value="">请选择（选填）</option>
-                        <option value="ready">有完整报告</option>
-                        <option value="incomplete">报告有缺项</option>
-                        <option value="not-ready">还未准备</option>
+                    <label>称呼<input name="name" autocomplete="name" required maxlength="80"></label>
+                    <label>微信、手机或邮箱<input name="contact" required maxlength="120"></label>
+                    <label>关注项目或地区<select name="programId" required><option value="">请选择项目或地区</option></select></label>
+                    <label>近六个月的体检报告<select name="reportStatus" required>
+                            <option value="">请选择</option>
+                            <option value="ready">有完整报告</option>
+                            <option value="incomplete">报告有缺项</option>
+                            <option value="not-ready">还未准备</option>
                     </select></label>
-                    <label class="wide" id="consultPeriodField" hidden>意向期次（选填）<select name="periodId" disabled></select></label>
-                    <label class="wide">想先了解的事项（选填）<textarea name="note" maxlength="600" rows="2" placeholder="例如：首次评估流程、需要请几天假"></textarea></label>
                 </div>
+                <details class="disclosure advisor-extras">
+                    <summary>补充说明 <small>选填</small></summary>
+                    <div class="form-grid">
+                        <label class="wide" id="consultPeriodField" hidden>意向期次<select name="periodId" disabled></select></label>
+                        <label class="wide">想先了解的事项<textarea name="note" maxlength="600" rows="2"></textarea></label>
+                    </div>
+                </details>
                 <label class="consent"><input type="checkbox" name="contactConsent" value="yes" required>同意顾问使用以上信息联系我。</label>
                 <p id="consultStatus" role="status" class="form-status"></p>
-                <button class="glass-action" type="submit">提交预约意向<i class="chevron" aria-hidden="true"></i></button>
+                <button class="button button-primary" type="submit">提交咨询<i class="chevron" aria-hidden="true"></i></button>
             </form>
         </div>
         <div id="advisorReceived" hidden aria-live="polite">
-            <h3>预约意向已收到</h3>
+            <h3>咨询已收到</h3>
             <p id="advisorReference"></p>
-            <p>请保留意向编号。顾问会按您留下的联系方式确认沟通时间和资料清单，期次将在核对后确认。</p>
-            <form method="dialog"><button class="outline-gold" type="submit">完成</button></form>
+            <p>顾问会按你留下的方式联系，确认沟通时间、所需资料和后续安排。</p>
+            <form method="dialog"><button class="button button-outline" type="submit">完成</button></form>
         </div>
     </dialog>
+    <!-- portfolio-catalog-seed -->
 </body>
 </html>
