@@ -225,7 +225,8 @@ body[data-view="home"] .site-nav a { color: var(--paper); }
     .hero h1 { margin-top: 15px; font-size: clamp(31px, 9.6vw, 49px); line-height: 1.15; }
     .hero .eyebrow { gap: 14px; font-size: clamp(14px, 4vw, 18px); }
     .hero .eyebrow::after { width: 52px; }
-    .hero-description { margin-top: 15px; max-width: 24ch; font-size: clamp(15px, 4.1vw, 19px); }
+    .hero-description { margin-top: 15px; font-size: clamp(15px, 4.1vw, 19px); }
+    .hero-description span { display: block; }
     .actions { margin-top: 16px; gap: 4px 15px; }
     .hero .actions { display: grid; justify-items: start; gap: 3px; margin-top: clamp(17px, 5vw, 22px); }
     .hero .button-primary { min-width: min(270px,100%); min-height: 54px; padding-inline: 24px 19px; font-size: 21px; }
@@ -301,6 +302,7 @@ body[data-view="home"] .site-nav a { color: var(--paper); }
     .hero-copy { max-width: 60%; }
     .hero h1 { font-size: clamp(33px,5.1vw,52px); margin-top: 9px; }
     .hero-description { margin-top: 6px; max-width: none; }
+    .hero-description span { display: inline; }
     .hero .actions { display: flex; flex-wrap: wrap; margin-top: 13px; }
     .hero .button-primary { min-height: 46px; min-width: 0; font-size: 18px; padding-inline: 14px; }
     .interior { padding-top: 20px; }
